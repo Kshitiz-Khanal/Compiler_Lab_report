@@ -1,29 +1,13 @@
-"""
-regex_engine.py  –  Regular Expression Validator using Thompson's NFA Construction
-Mirrors the functionality of the original C++ lab2 project (regex.h / regex.cpp / main_lab2.cpp).
-
-Supported operators:
-    |   OR / alternation
-    *   Kleene star  (zero or more)
-    +   Plus         (one or more)
-    ?   Optional     (zero or one)
-    ()  Grouping
-    \\  Escape literal meta-character
-"""
-
 from __future__ import annotations
 from dataclasses import dataclass, field
 from collections import deque
 
 
-# ---------------------------------------------------------------------------
-# NFA structures  (mirror of regex.h structs)
-# ---------------------------------------------------------------------------
 
 @dataclass
 class Transition:
     from_state: int
-    symbol: str | None   # None = epsilon  (replaces C++ '\0')
+    symbol: str | None
     to_state: int
 
 
@@ -35,15 +19,6 @@ class NFA:
     state_count: int = 0
 
 
-# ---------------------------------------------------------------------------
-# NFABuilder  –  Thompson's Construction via recursive-descent parsing
-#
-# Grammar:
-#   expr   = term ('|' term)*
-#   term   = factor factor*
-#   factor = atom ('*' | '+' | '?')?
-#   atom   = char | '(' expr ')'
-# ---------------------------------------------------------------------------
 
 class NFABuilder:
     def __init__(self) -> None:
@@ -51,18 +26,10 @@ class NFABuilder:
         self._pattern:    str = ""
         self._pos:        int = 0
 
-    # ------------------------------------------------------------------
-    # State factory
-    # ------------------------------------------------------------------
-
     def _new_state(self) -> int:
         s = self._next_state
         self._next_state += 1
         return s
-
-    # ------------------------------------------------------------------
-    # NFA primitives
-    # ------------------------------------------------------------------
 
     def _make_char(self, c: str) -> NFA:
         start  = self._new_state()
@@ -70,14 +37,12 @@ class NFABuilder:
         return NFA(start, accept, [Transition(start, c, accept)])
 
     def _make_concat(self, a: NFA, b: NFA) -> NFA:
-        """a · b  — connect a's accept to b's start via epsilon."""
         a.transitions += b.transitions
         a.transitions.append(Transition(a.accept, None, b.start))
         a.accept = b.accept
         return a
 
     def _make_union(self, a: NFA, b: NFA) -> NFA:
-        """a | b"""
         start  = self._new_state()
         accept = self._new_state()
         transitions = (
@@ -91,7 +56,6 @@ class NFABuilder:
         return NFA(start, accept, transitions)
 
     def _make_star(self, a: NFA) -> NFA:
-        """a*  — zero or more."""
         start  = self._new_state()
         accept = self._new_state()
         a.transitions += [
@@ -118,35 +82,31 @@ class NFABuilder:
         accept = self._new_state()
         a.transitions += [
             Transition(start,    None, a.start),
-            Transition(start,    None, accept),   # skip path
+            Transition(start,    None, accept),  
             Transition(a.accept, None, accept),
         ]
         return NFA(start, accept, a.transitions)
 
-    # ------------------------------------------------------------------
-    # Recursive-descent parser
-    # ------------------------------------------------------------------
+
 
     def _parse_atom(self) -> NFA:
         if self._pos >= len(self._pattern):
             raise SyntaxError("Unexpected end of pattern")
 
         if self._pattern[self._pos] == "(":
-            self._pos += 1                        # consume '('
+            self._pos += 1                        
             n = self._parse_expr()
             if self._pos >= len(self._pattern) or self._pattern[self._pos] != ")":
                 raise SyntaxError("Missing closing ')'")
-            self._pos += 1                        # consume ')'
+            self._pos += 1                        
             return n
 
-        # Escape sequence
         if self._pattern[self._pos] == "\\" and self._pos + 1 < len(self._pattern):
             self._pos += 1
             c = self._pattern[self._pos]
             self._pos += 1
             return self._make_char(c)
 
-        # Literal character
         c = self._pattern[self._pos]
         self._pos += 1
         return self._make_char(c)
@@ -180,10 +140,6 @@ class NFABuilder:
             result = self._make_union(result, self._parse_term())
         return result
 
-    # ------------------------------------------------------------------
-    # Public entry point
-    # ------------------------------------------------------------------
-
     def build(self, pattern: str) -> NFA:
         self._pattern    = pattern
         self._pos        = 0
@@ -193,18 +149,12 @@ class NFABuilder:
         return n
 
 
-# ---------------------------------------------------------------------------
-# RegexEngine  –  NFA simulator (subset construction on-the-fly)
-# ---------------------------------------------------------------------------
 
 class RegexEngine:
     def __init__(self) -> None:
         self._nfa:      NFA  = NFA(0, 0)
         self._compiled: bool = False
 
-    # ------------------------------------------------------------------
-    # Epsilon closure  (BFS over epsilon transitions)
-    # ------------------------------------------------------------------
 
     def _epsilon_closure(self, states: set[int]) -> set[int]:
         closure = set(states)
@@ -218,17 +168,11 @@ class RegexEngine:
                         queue.append(t.to_state)
         return closure
 
-    # ------------------------------------------------------------------
-    # Move on character c
-    # ------------------------------------------------------------------
 
     def _move(self, states: set[int], c: str) -> set[int]:
         return {t.to_state for t in self._nfa.transitions
                 if t.from_state in states and t.symbol == c}
 
-    # ------------------------------------------------------------------
-    # Public API  (mirrors C++ RegexEngine)
-    # ------------------------------------------------------------------
 
     def compile(self, pattern: str) -> bool:
         try:
@@ -250,14 +194,8 @@ class RegexEngine:
         return self._nfa.accept in current
 
 
-# ---------------------------------------------------------------------------
-# Entry point  (equivalent to main_lab2.cpp)
-# ---------------------------------------------------------------------------
 
 def main() -> None:
-    print("=== Regular Expression Validator (No Library) ===\n")
-    print("Supported operators: | (OR), * (star), + (plus), ? (optional), () grouping\n")
-
     pattern = input("Enter regex pattern: ").strip()
 
     engine = RegexEngine()
