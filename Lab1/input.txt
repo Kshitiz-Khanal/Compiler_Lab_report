@@ -1,0 +1,7 @@
+int main() {
+    int k = 17;
+    float s = 18;
+    if (k > 19) {
+        return k * s;
+    }
+}
